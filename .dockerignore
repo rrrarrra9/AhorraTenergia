@@ -1,0 +1,13 @@
+**
+!src/
+!src/backend/
+!src/backend/AhorraTenergia.Api/
+!src/backend/AhorraTenergia.Api/*.cs
+!src/backend/AhorraTenergia.Api/*.csproj
+!src/backend/AhorraTenergia.Api/appsettings*.json
+!src/backend/AhorraTenergia.Api/supabase-root-ca.crt
+!src/web/
+!src/web/**
+src/web/.env*
+src/web/node_modules/
+src/web/dist/

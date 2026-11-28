@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ahorratenergia
+      POSTGRES_PASSWORD: ${AHORRA_DB_ADMIN_PASSWORD:?Define AHORRA_DB_ADMIN_PASSWORD}
+      AHORRA_LOCAL_DB_PASSWORD: ${AHORRA_DB_PASSWORD:?Define AHORRA_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ahorratenergia"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./supabase/migrations/20261128213841_initial_energy_schema.sql:/docker-entrypoint-initdb.d/01-energy-schema.sql:ro
+      - ./supabase/local/02-api-role.sql:/docker-entrypoint-initdb.d/02-api-role.sql:ro
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.vercel
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Energy: "Host=db;Port=5432;Database=ahorratenergia;Username=ahorratenergia_api;Password=${AHORRA_DB_PASSWORD:?Define AHORRA_DB_PASSWORD};SSL Mode=Disable;GSS Encryption Mode=Disable;Timeout=5;Command Timeout=10"
+      Telemetry__Token: ${AHORRA_TELEMETRY_TOKEN:?Define AHORRA_TELEMETRY_TOKEN}
+    ports:
+      - "127.0.0.1:${AHORRA_HTTP_PORT:-8080}:8080"
+
+volumes:
+  postgres-data:

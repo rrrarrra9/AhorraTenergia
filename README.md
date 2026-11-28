@@ -207,3 +207,34 @@ En futuras fases se podrán estudiar mejoras y ampliaciones del sistema en funci
 ---
 
 **AhorraTenergia — Proyecto Intermodular 2026-2027.**
+## Despliegue en la nube
+
+`Dockerfile.vercel` compila React y ASP.NET Core en una sola imagen. El panel usa las rutas `/api` del mismo dominio. El esquema PostgreSQL del contrato de datos está en `supabase/migrations` e incluye las tres lecturas simuladas del prototipo.
+
+El proyecto de Vercel se configura desde la raíz del repositorio con `PORT=8080` y dos secretos de producción:
+
+- `ConnectionStrings__Energy` contiene la conexión Npgsql al pooler de transacciones de Supabase. El rol `ahorratenergia_api` se crea sin acceso por contraseña hasta que se le habilita el login y se le asigna una contraseña de despliegue.
+- `Telemetry__Token` contiene el token que el emisor usa en la cabecera `Authorization: Bearer …` para enviar peticiones a `POST /api/telemetry`.
+
+Formato de la conexión para la imagen:
+
+```text
+Host=<pooler>;Port=6543;Database=postgres;Username=ahorratenergia_api.<project-ref>;Password=<secreto>;SSL Mode=VerifyFull;Root Certificate=/app/supabase-root-ca.crt;GSS Encryption Mode=Disable;Pooling=false;Timeout=5;Command Timeout=10
+```
+
+El certificado público de Supabase está incluido en la imagen. `GET /api/health` comprueba la conexión con la base. `GET /api/energy/history` devuelve 20 lecturas por defecto y admite valores de `limit` entre 1 y 200.
+
+El panel y las rutas de lectura sirven datos sin autenticación. Las lecturas reales de una vivienda requieren restringir el acceso al panel y a las rutas de lectura antes de incorporarlas.
+
+## Prueba local con Docker
+
+Desde PowerShell, genera tres credenciales locales en formato hexadecimal y arranca el contenedor de la aplicación y PostgreSQL:
+
+```powershell
+$env:AHORRA_DB_ADMIN_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+$env:AHORRA_DB_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+$env:AHORRA_TELEMETRY_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+docker compose up --build -d
+```
+
+El dashboard queda en `http://localhost:8080` y el estado de la API se puede consultar en `/api/health`. Si el puerto está ocupado, define `AHORRA_HTTP_PORT` antes de arrancar. Compose inicializa la base local con tres lecturas simuladas la primera vez que crea el volumen. Conserva las mismas credenciales de base de datos al reutilizar ese volumen.

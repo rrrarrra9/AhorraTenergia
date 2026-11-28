@@ -1,64 +1,85 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+
+if (builder.Configuration["PORT"] is { Length: > 0 } port)
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
+var connectionString = builder.Configuration.GetConnectionString("Energy");
+var telemetryToken = builder.Configuration["Telemetry:Token"];
+if (builder.Configuration.GetValue<bool>("CloudDeployment") &&
+    (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(telemetryToken)))
+{
+    throw new InvalidOperationException("CloudDeployment requires ConnectionStrings__Energy and Telemetry__Token.");
+}
+
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+}
+builder.Services.AddSingleton<MeasurementStore>();
+
 var app = builder.Build();
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-//datos simulados para probar la API; se pueden quitar mas adelante
-var mediciones = new List<Datos>
+if (Directory.Exists(app.Environment.WebRootPath))
 {
-    new Datos { HomeId = "home-01", DeviceId = "esp32-01", Timestamp = DateTimeOffset.Parse("2026-11-09T10:00:00Z"), ConsumptionPowerKw = 1.5, SolarProductionPowerKw = 0.8, BatteryLevelPercent = 50, BatteryPowerKw = 0.2, GridPowerKw = 0.5, ElectricityPriceEurKwh = 0.18, SystemMode = "automatic" },
-    new Datos { HomeId = "home-01", DeviceId = "esp32-01", Timestamp = DateTimeOffset.Parse("2026-11-09T11:00:00Z"), ConsumptionPowerKw = 1.8, SolarProductionPowerKw = 1.2, BatteryLevelPercent = 55, BatteryPowerKw = 0.3, GridPowerKw = 0.3, ElectricityPriceEurKwh = 0.18, SystemMode = "automatic" },
-    new Datos { HomeId = "home-01", DeviceId = "esp32-01", Timestamp = DateTimeOffset.Parse("2026-11-09T12:00:00Z"), ConsumptionPowerKw = 2.0, SolarProductionPowerKw = 1.5, BatteryLevelPercent = 60, BatteryPowerKw = 0.4, GridPowerKw = 0.1, ElectricityPriceEurKwh = 0.18, SystemMode = "automatic" }
-};
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
-
-app.MapGet("/api/energy/current", () =>
+app.MapGet("/api/health", async (MeasurementStore store, CancellationToken cancellationToken) =>
 {
-    lock (mediciones)
-    {
-        //si no hay datos devolvemos un 404
-        if (mediciones.Count == 0) return Results.NotFound();
-
-        //buscamos la medicion mas reciente
-        Datos reciente = mediciones[0];
-        foreach (Datos medicion in mediciones)
-        {
-            if (medicion.Timestamp > reciente.Timestamp) reciente = medicion;
-        }
-        return Results.Ok(reciente);
-    }
+    await store.CheckConnectionAsync(cancellationToken);
+    return Results.Ok(new { status = "ok" });
 });
 
-app.MapGet("/api/energy/history", (HttpRequest request) =>
+app.MapGet("/api/energy/current", async (MeasurementStore store, CancellationToken cancellationToken) =>
 {
+    var readings = await store.GetHistoryAsync(1, cancellationToken);
+    return readings.Count == 0 ? Results.NotFound() : Results.Ok(readings[0]);
+});
+
+app.MapGet("/api/energy/history", async (HttpRequest request, MeasurementStore store, CancellationToken cancellationToken) =>
+{
+    const int maxLimit = 200;
     int limit = 20;
-    if (request.Query.ContainsKey("limit"))
+    if (request.Query.TryGetValue("limit", out var requestedLimit) &&
+        (requestedLimit.Count != 1 || !int.TryParse(requestedLimit.ToString(), out limit) || limit < 1 || limit > maxLimit))
     {
-        if (request.Query["limit"].Count != 1 || !int.TryParse(request.Query["limit"].ToString(), out limit) || limit <= 0)
-            return Results.BadRequest();
+        return Results.BadRequest(new { error = $"limit debe estar entre 1 y {maxLimit}." });
     }
 
-    lock (mediciones)
-    {
-        //ordenamos una copia para no modificar la lista original
-        var ordenadas = new List<Datos>(mediciones);
-        ordenadas.Sort((a, b) => a.Timestamp.CompareTo(b.Timestamp));
-        var resultado = new List<Datos>();
-        int inicio = Math.Max(0, ordenadas.Count - limit);
-        for (int i = inicio; i < ordenadas.Count; i++) resultado.Add(ordenadas[i]);
-        return Results.Ok(resultado);
-    }
+    return Results.Ok(await store.GetHistoryAsync(limit, cancellationToken));
 });
 
-app.MapPost("/api/telemetry", (JsonElement json) =>
+app.MapPost("/api/telemetry", async (HttpRequest request, JsonElement json, MeasurementStore store, CancellationToken cancellationToken) =>
 {
+    if (!string.IsNullOrWhiteSpace(telemetryToken))
+    {
+        var authorization = request.Headers.Authorization.ToString();
+        const string scheme = "Bearer ";
+        if (!authorization.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) ||
+            !CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(authorization[scheme.Length..]),
+                Encoding.UTF8.GetBytes(telemetryToken)))
+        {
+            return Results.Unauthorized();
+        }
+    }
+
     //comprobamos que el JSON tenga todos los datos de la placa
     if (json.ValueKind != JsonValueKind.Object ||
         !json.TryGetProperty("homeId", out JsonElement home) || home.ValueKind != JsonValueKind.String ||
@@ -100,8 +121,7 @@ app.MapPost("/api/telemetry", (JsonElement json) =>
         GridPowerKw = redValor, ElectricityPriceEurKwh = 0.18, SystemMode = "automatic"
     };
 
-    //guardamos los datos recibidos
-    lock (mediciones) mediciones.Add(medicion);
+    await store.AddAsync(medicion, cancellationToken);
     return Results.Created("/api/energy/current", medicion);
 });
 

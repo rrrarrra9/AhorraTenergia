@@ -9,6 +9,15 @@
 
 // Libreria que permite realizar peticiones HTTP desde la ESP32.
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+
+#ifndef TELEMETRY_TOKEN
+#define TELEMETRY_TOKEN ""
+#endif
+
+#ifndef BACKEND_ROOT_CA
+#define BACKEND_ROOT_CA ""
+#endif
 
 /*
  * AhorraTenergia
@@ -85,7 +94,6 @@ unsigned long lastMeasurementMs = 0;
 const time_t BASE_TIMESTAMP = 1794168000;
 
 // Indica si la ESP32 ha conseguido obtener la hora real desde Internet.
-bool timeSynchronized = false;
 
 
 /* =========================================================
@@ -160,7 +168,7 @@ String createTimestamp()
     // Comprobamos que la hora sea válida.
     // Si NTP no ha funcionado o la ESP32 todavía no tiene una fecha correcta,
     // devolvemos una fecha por defecto para evitar generar datos incorrectos.
-    if (!timeSynchronized || now < 100000)
+    if (now < 100000)
     {
         return "1970-01-01T00:00:00Z";
     }
@@ -496,21 +504,55 @@ void sendTelemetry(
         Serial.println("No hay Wi-Fi. No se envia la telemetria.");
         return;
     }
-    // Creamos el cliente HTTP que realizará la petición al Backend.
+    if (timestamp == "1970-01-01T00:00:00Z")
+    {
+        Serial.println("Hora sin sincronizar. Telemetria omitida.");
+        return;
+    }
+
+    const String backendUrl = BACKEND_URL;
+    const String token = TELEMETRY_TOKEN;
+    const bool useTls = backendUrl.startsWith("https://");
+    const char* rootCa = BACKEND_ROOT_CA;
+
+    if ((!token.isEmpty() && !useTls) || (useTls && rootCa[0] == '\0'))
+    {
+        Serial.println("Configura HTTPS y la CA para proteger la telemetria.");
+        return;
+    }
+
+    WiFiClient plainClient;
+    WiFiClientSecure secureClient;
     HTTPClient http;
+    http.setConnectTimeout(3000);
+    http.setTimeout(3000);
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
 
-    // Indicamos la URL del endpoint guardada en secrets.h.
-    http.begin(BACKEND_URL);
+    if (useTls)
+    {
+        secureClient.setCACert(rootCa);
+        secureClient.setHandshakeTimeout(5);
+    }
 
-    // Indicamos que vamos a enviar datos en formato JSON.
+    WiFiClient& client = useTls ? static_cast<WiFiClient&>(secureClient) : plainClient;
+    if (!http.begin(client, backendUrl))
+    {
+        Serial.println("URL del Backend no valida.");
+        return;
+    }
+
     http.addHeader("Content-Type", "application/json");
+    if (!token.isEmpty())
+    {
+        http.addHeader("Authorization", "Bearer " + token);
+    }
 
     // Construimos el JSON utilizando los mismos campos
     // definidos en el contrato del Sprint 2.
     String json = "{";
 
-    json += "\"homeId\":\"home-01\",";
-    json += "\"deviceId\":\"esp32-01\",";
+    json += "\"homeId\":\"" + String(HOME_ID) + "\",";
+    json += "\"deviceId\":\"" + String(DEVICE_ID) + "\",";
     json += "\"timestamp\":\"" + timestamp + "\",";
 
     json += "\"consumptionPowerKw\":";
@@ -572,14 +614,6 @@ void sendTelemetry(
     {
         Serial.println("Sincronizando hora mediante NTP...");
 
-        // Configuramos la zona horaria en UTC
-        configTime(
-            0,              // Diferencia respecto a UTC
-            0,              // Horario de verano
-            "pool.ntp.org", // Servidor NTP principal
-            "time.nist.gov" // Servidor NTP alternativo
-        );
-
         // Guardamos cuando empieza el intento para evitar
         // quedarnos esperando indefinidamente.
         unsigned long startTime = millis();
@@ -597,13 +631,11 @@ void sendTelemetry(
         // Comprobamos si hemos recibido una fecha válida.
         if(time(nullptr) >= 100000) 
         {
-            timeSynchronized = true;
             Serial.println("Hora sincronizada correctamente.");
             
         } 
         else 
         {
-            timeSynchronized = false;
             Serial.println("No se pudo sincronizar la hora.");
             Serial.println("El simulador continuará funcionando.");
         }
@@ -635,6 +667,7 @@ void setup()
     Serial.println("Conectando a Wi-Fi...");
 
     // Intentamos conectarnos usando las credenciales de secrets.h.
+    WiFi.setAutoReconnect(true);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
     // Guardamos el momento en el que empezamos a intentar la conexión.
@@ -649,6 +682,9 @@ void setup()
         delay(500);
         Serial.print(".");
     }
+
+    // SNTP puede sincronizar el reloj cuando se recupere la conexión.
+    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
     // Comprobamos el resultado del intento de conexión.
     if (WiFi.status() == WL_CONNECTED)

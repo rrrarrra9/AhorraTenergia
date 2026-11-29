@@ -240,6 +240,7 @@ Ejemplo:
 
 #define WIFI_SSID "NOMBRE_DE_LA_RED"
 #define WIFI_PASSWORD "CONTRASENA"
+#define BACKEND_URL "http://192.0.2.1:5052/api/telemetry"
 ```
 
 Este archivo está excluido mediante `.gitignore`.
@@ -280,7 +281,7 @@ Los timestamps se generan en UTC utilizando formato ISO 8601:
 2026-11-10T17:49:45Z
 ```
 
-Si no se puede realizar la sincronización NTP, el programa informa del problema sin bloquear permanentemente la ejecución del simulador.
+Si no se puede realizar la sincronización NTP, el simulador continúa generando datos por el puerto serie y reanuda los envíos cuando se sincroniza el reloj.
 
 ## Envío de telemetría al Backend
 
@@ -290,15 +291,11 @@ Cuando existe conexión Wi-Fi, la ESP32 envía cada medición al Backend ASP.NET
 POST /api/telemetry
 ```
 
-La comunicación utiliza HTTP y el contenido se envía como:
+Para la demo local con el Backend en memoria se puede usar HTTP sin credenciales. Para enviar a un Backend con PostgreSQL, configura `include/secrets.h` con la URL HTTPS completa del endpoint, `TELEMETRY_TOKEN` y `BACKEND_ROOT_CA`. El token debe coincidir con `Telemetry__Token` en ASP.NET Core. La CA es el certificado raíz en formato PEM que permite validar el certificado HTTPS de la API. Si se guarda en un literal de C++, conserva los saltos de línea del PEM. Para probar con una placa física, usa un nombre de host accesible desde su red y un certificado válido para ese nombre. Docker Compose publica el puerto en la interfaz de loopback, por lo que necesita un proxy HTTPS accesible para esa prueba.
 
-```text
-Content-Type: application/json
-```
+El firmware envía `Content-Type: application/json` y añade `Authorization: Bearer <token>` cuando se ha configurado la credencial. Un `401` indica una credencial ausente o incorrecta. Un `403` indica que el dispositivo ya no está registrado para la vivienda esperada. Si falla el envío, la próxima medición se intenta en el siguiente ciclo.
 
-El JSON enviado utiliza exactamente los campos definidos en el contrato común del Sprint 2.
-
-La dirección concreta del Backend se configura localmente y no se almacena junto con las credenciales Wi-Fi públicas del repositorio.
+La credencial queda incorporada al firmware compilado. Usa una credencial exclusiva para el prototipo y cámbiala si se expone. La ESP32 se comunica con la API y solo la API guarda las credenciales de PostgreSQL.
 
 Durante las pruebas de integración se comprobó el siguiente flujo:
 

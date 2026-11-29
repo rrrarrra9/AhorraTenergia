@@ -13,7 +13,11 @@ internal sealed class MeasurementStore(NpgsqlDataSource? database = null)
     {
         if (database is not null)
         {
-            await using var command = database.CreateCommand("SELECT 1 FROM energy.devices LIMIT 1");
+            await using var command = database.CreateCommand("""
+                SELECT 1 FROM energy.energy_measurements AS measurement
+                JOIN energy.devices AS device ON device.id = measurement.device_id
+                LIMIT 1
+                """);
             await command.ExecuteScalarAsync(cancellationToken);
         }
     }
@@ -69,7 +73,7 @@ internal sealed class MeasurementStore(NpgsqlDataSource? database = null)
         return readings;
     }
 
-    public async Task AddAsync(Datos reading, CancellationToken cancellationToken)
+    public async Task<bool> AddAsync(Datos reading, CancellationToken cancellationToken)
     {
         if (database is null)
         {
@@ -77,19 +81,21 @@ internal sealed class MeasurementStore(NpgsqlDataSource? database = null)
             {
                 localReadings.Add(reading);
             }
-            return;
+            return true;
         }
 
         await using var command = database.CreateCommand("""
             INSERT INTO energy.energy_measurements (
                 device_id, timestamp, consumption_power_kw, solar_production_power_kw,
                 battery_level_percent, battery_power_kw, grid_power_kw, electricity_price_eur_kwh, system_mode
-            ) VALUES (
-                @device_id, @timestamp, @consumption, @solar,
-                @battery_level, @battery_power, @grid_power, @price, @mode
             )
+            SELECT id, @timestamp, @consumption, @solar,
+                   @battery_level, @battery_power, @grid_power, @price, @mode
+            FROM energy.devices
+            WHERE id = @device_id AND home_id = @home_id
             """);
         command.Parameters.AddWithValue("device_id", reading.DeviceId);
+        command.Parameters.AddWithValue("home_id", reading.HomeId);
         command.Parameters.AddWithValue("timestamp", reading.Timestamp);
         command.Parameters.AddWithValue("consumption", reading.ConsumptionPowerKw);
         command.Parameters.AddWithValue("solar", reading.SolarProductionPowerKw);
@@ -98,6 +104,6 @@ internal sealed class MeasurementStore(NpgsqlDataSource? database = null)
         command.Parameters.AddWithValue("grid_power", reading.GridPowerKw);
         command.Parameters.AddWithValue("price", reading.ElectricityPriceEurKwh);
         command.Parameters.AddWithValue("mode", reading.SystemMode);
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 }

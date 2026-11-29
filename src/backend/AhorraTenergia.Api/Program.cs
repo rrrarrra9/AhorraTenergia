@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Diagnostics;
 using System.Text.Json;
 using Npgsql;
 
@@ -13,21 +13,39 @@ if (builder.Configuration["PORT"] is { Length: > 0 } port)
 }
 
 var connectionString = builder.Configuration.GetConnectionString("Energy");
-var telemetryToken = builder.Configuration["Telemetry:Token"];
-if (builder.Configuration.GetValue<bool>("CloudDeployment") &&
-    (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(telemetryToken)))
+var requiresAuthentication = !string.IsNullOrWhiteSpace(builder.Configuration["Telemetry:Token"]);
+var hasDatabase = !string.IsNullOrWhiteSpace(connectionString);
+if (builder.Configuration.GetValue<bool>("CloudDeployment") && !hasDatabase)
 {
-    throw new InvalidOperationException("CloudDeployment requires ConnectionStrings__Energy and Telemetry__Token.");
+    throw new InvalidOperationException("CloudDeployment requires ConnectionStrings__Energy.");
 }
 
-if (!string.IsNullOrWhiteSpace(connectionString))
+if (hasDatabase)
 {
-    builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+    if (!requiresAuthentication)
+    {
+        throw new InvalidOperationException("Persistent telemetry requires Telemetry__Token.");
+    }
+
+    builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString!));
 }
+
 builder.Services.AddSingleton<MeasurementStore>();
+if (requiresAuthentication)
+{
+    builder.Services.AddAuthentication(TelemetryBearerHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, TelemetryBearerHandler>(
+            TelemetryBearerHandler.SchemeName, _ => { });
+    builder.Services.AddAuthorization();
+}
 
 var app = builder.Build();
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = exception => exception is NpgsqlException { IsTransient: true } or TimeoutException
+        ? StatusCodes.Status503ServiceUnavailable
+        : StatusCodes.Status500InternalServerError
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -65,21 +83,8 @@ app.MapGet("/api/energy/history", async (HttpRequest request, MeasurementStore s
     return Results.Ok(await store.GetHistoryAsync(limit, cancellationToken));
 });
 
-app.MapPost("/api/telemetry", async (HttpRequest request, JsonElement json, MeasurementStore store, CancellationToken cancellationToken) =>
+var telemetry = app.MapPost("/api/telemetry", async (JsonElement json, MeasurementStore store, CancellationToken cancellationToken) =>
 {
-    if (!string.IsNullOrWhiteSpace(telemetryToken))
-    {
-        var authorization = request.Headers.Authorization.ToString();
-        const string scheme = "Bearer ";
-        if (!authorization.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) ||
-            !CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(authorization[scheme.Length..]),
-                Encoding.UTF8.GetBytes(telemetryToken)))
-        {
-            return Results.Unauthorized();
-        }
-    }
-
     //comprobamos que el JSON tenga todos los datos de la placa
     if (json.ValueKind != JsonValueKind.Object ||
         !json.TryGetProperty("homeId", out JsonElement home) || home.ValueKind != JsonValueKind.String ||
@@ -121,8 +126,17 @@ app.MapPost("/api/telemetry", async (HttpRequest request, JsonElement json, Meas
         GridPowerKw = redValor, ElectricityPriceEurKwh = 0.18, SystemMode = "automatic"
     };
 
-    await store.AddAsync(medicion, cancellationToken);
+    if (!await store.AddAsync(medicion, cancellationToken))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
     return Results.Created("/api/energy/current", medicion);
 });
+
+if (requiresAuthentication)
+{
+    telemetry.RequireAuthorization();
+}
 
 app.Run();

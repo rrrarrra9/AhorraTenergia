@@ -214,7 +214,7 @@ En futuras fases se podrán estudiar mejoras y ampliaciones del sistema en funci
 El proyecto de Vercel se configura desde la raíz del repositorio con `PORT=8080` y dos secretos de producción:
 
 - `ConnectionStrings__Energy` contiene la conexión Npgsql al pooler de transacciones de Supabase. El rol `ahorratenergia_api` se crea sin acceso por contraseña hasta que se le habilita el login y se le asigna una contraseña de despliegue.
-- `Telemetry__Token` contiene el token que el emisor usa en la cabecera `Authorization: Bearer …` para enviar peticiones a `POST /api/telemetry`.
+- El valor de `Telemetry__Token` es una credencial Bearer opaca para el único dispositivo `esp32-01` de `home-01`. Es obligatoria con PostgreSQL. Genera 32 bytes aleatorios y provisiona el mismo valor en el firmware siguiendo la [configuración de la ESP32](src/esp32/README.md#envío-de-telemetría-al-backend). La ESP32 envía la credencial por HTTPS con validación del certificado.
 
 Formato de la conexión para la imagen:
 
@@ -238,3 +238,11 @@ docker compose up --build -d
 ```
 
 El dashboard queda en `http://localhost:8080` y el estado de la API se puede consultar en `/api/health`. Si el puerto está ocupado, define `AHORRA_HTTP_PORT` antes de arrancar. Compose inicializa la base local con tres lecturas simuladas la primera vez que crea el volumen. Conserva las mismas credenciales de base de datos al reutilizar ese volumen.
+
+Para ejecutar las pruebas de integración con Node.js y Docker Compose:
+
+```powershell
+node tests/telemetry-integration.mjs
+```
+
+El script levanta una instancia temporal de PostgreSQL 17, usa un puerto local asignado por Docker y elimina los contenedores y el volumen que creó. Comprueba autenticación, validación JSON, inserción, lectura después de reiniciar la API y recuperación tras una caída de PostgreSQL.

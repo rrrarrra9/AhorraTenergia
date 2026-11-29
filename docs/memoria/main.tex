@@ -133,7 +133,7 @@ Sprint 3: entrega prevista 1 de diciembre de 2026\par
 \vspace{0.55cm}
 
 {\small\color{muted}
-Edición en preparación para la entrega del Sprint 3, actualizada el 28/11/2026.
+Edición en preparación para la entrega del Sprint 3, actualizada el 29/11/2026.
 Recoge el trabajo de los Sprints 1 y 2 y los avances verificados del Sprint 3.
 Las funcionalidades todavía pendientes se identificarán expresamente.
 \par}
@@ -232,14 +232,20 @@ El Sprint 3 se centra en consolidar el incremento funcional del Sprint 2 y ampli
 
 Durante las pruebas del 28 de noviembre de 2026 se verificó la compilación y carga del firmware en una ESP32-WROVER, la conexión Wi-Fi, la sincronización horaria mediante NTP y la generación periódica de telemetría simulada. También se confirmó el envío de mediciones al Backend mediante \texttt{POST /api/telemetry}, obteniendo respuestas HTTP \texttt{201 Created}.
 
-El flujo comprobado específicamente con la placa física fue:
+
+El 28 de noviembre se validó la comunicación entre la ESP32 física y el Backend local. El 29 de noviembre también se comprobó la representación de las mediciones recibidas en el dashboard React.
+
+El recorrido funcional validado fue:
 
 \begin{center}
-\texttt{ESP32 física \flecha{} ASP.NET Core}
+\texttt{ESP32 física \flecha{} ASP.NET Core \flecha{} React}
 \end{center}
 
-La validación de la persistencia en Supabase y del recorrido completo hasta React requiere evidencias adicionales del equipo. Los resultados detallados de la ESP32 se documentan en el Issue \#47 y en el archivo \texttt{docs/sprint3/evidencias-esp32.md}.
+Estas pruebas utilizaron telemetría energética simulada y almacenamiento temporal en el Backend local.
 
+La persistencia mediante Supabase PostgreSQL y la compatibilidad con el Backend actualizado de la PR \#48 siguen pendientes de validación conjunta.
+
+Los resultados se documentan en los Issues \#19 y \#47 y en el archivo \texttt{docs/sprint3/evidencias-esp32.md}.
 
 % =========================================================
 % CAPÍTULO 2
@@ -943,7 +949,7 @@ Dashboard React & \texttt{src/web/} & Implementado \\
 Persistencia Supabase & Issue \#15 / PR \#48 & PR abierta \\
 Timestamp en dashboard & Issue \#43 & Por verificar \\
 Pruebas ESP32 física & Issue \#47 & Verificadas \\
-Evidencias ESP32 Sprint 3 & \texttt{docs/sprint3/} & Commit local \\
+Evidencias ESP32 Sprint 3 & \texttt{docs/sprint3/} & En PR \#49 \\
 Limpieza de compilación & PR \#46 & Fusionada \\
 \bottomrule
 \end{longtable}
@@ -967,20 +973,28 @@ Los principales Issues y Pull Requests del Sprint 2 permiten relacionar planific
 \item Issue \#43: visualización de timestamp trasladada.
 \end{itemize}
 
+
 \section{Trazabilidad Sprint 3}
 
 Las actividades documentadas durante el Sprint 3 se relacionan con los siguientes elementos del repositorio:
 
 \begin{itemize}
-\item Issue \#19: tarea general de pruebas de integración entre los componentes de AhorraTenergia.
-\item Issue \#47: validación de la ESP32 física, compilación del firmware, conectividad Wi-Fi, sincronización NTP y comunicación HTTP con el Backend ASP.NET Core.
-\item Commit \texttt{d64bb52}: incorporación local del documento de evidencias de la ESP32 correspondiente al Sprint 3, pendiente de publicación.
-\item PR \#46: exclusión de archivos de compilación del Backend mediante \texttt{.gitignore} y retirada de 41 archivos generados del seguimiento de Git. Aprobada formalmente por Raúl y fusionada en \texttt{main} el 28/11/2026.
+    \item Issue \#19: planificación y ejecución de las pruebas de integración entre los componentes de AhorraTenergia.
+    \item Issue \#47: validación de la ESP32 física, compilación del firmware, conectividad Wi-Fi, sincronización NTP y comunicación HTTP con el Backend ASP.NET Core.
+    \item PR \#46: exclusión de archivos generados durante la compilación del Backend. Aprobada y fusionada en \texttt{main} el 28 de noviembre de 2026.
+    \item PR \#48: implementación de persistencia mediante PostgreSQL y Supabase, pendiente de revisión e integración.
+    \item PR \#49: incorporación de la memoria técnica y las evidencias del Sprint 3, pendiente de revisión e integración.
 \end{itemize}
 
-Las pruebas físicas realizadas el 28 de noviembre de 2026 permiten verificar la comunicación entre la ESP32 y el Backend mediante respuestas HTTP \texttt{201 Created}. La persistencia en Supabase y la validación del recorrido completo hasta React requieren evidencias adicionales.
+Las pruebas realizadas los días 28 y 29 de noviembre de 2026 permitieron verificar el funcionamiento de la ESP32 física y su comunicación con el Backend ASP.NET Core.
 
-Esta trazabilidad se actualizará conforme se integren las Pull Requests y se completen las verificaciones pendientes del equipo.
+También se comprobó la integración entre el Backend local y el dashboard React, verificando que los datos energéticos recibidos por la API coincidían con los representados en la interfaz.
+
+Las pruebas y sus resultados quedaron registrados en los Issues \#19 y \#47, incluyendo la validación del contrato JSON, las respuestas HTTP y la incidencia relacionada con las credenciales Wi-Fi de la ESP32.
+
+La integración completa con el Backend actualizado y la persistencia en Supabase permanece pendiente de validación conjunta.
+
+Esta trazabilidad se actualizará conforme se completen las revisiones y se integren las Pull Requests abiertas.
 
 \section{Criterio de evidencia}
 
@@ -988,7 +1002,14 @@ La memoria distingue entre los objetivos planificados, los resultados comprobado
 
 Durante el Sprint 2 se demostró el flujo \texttt{ESP32 \flecha{} ASP.NET Core \flecha{} React}, utilizando almacenamiento temporal en memoria. La persistencia mediante Supabase PostgreSQL quedó aplazada para una iteración posterior.
 
-Durante el Sprint 3 se verificó el funcionamiento del firmware sobre una ESP32 física y su comunicación HTTP con el Backend ASP.NET Core mediante respuestas \texttt{201 Created}. Estas pruebas no permiten confirmar por sí solas el almacenamiento en Supabase ni la actualización del dashboard React con las mediciones enviadas durante la validación física.
+
+Durante el Sprint 3 se verificó el funcionamiento del firmware sobre una ESP32 física y su comunicación HTTP con el Backend ASP.NET Core mediante respuestas \texttt{201 Created}.
+
+El 29 de noviembre de 2026 también se comprobó la integración entre la ESP32 física, el Backend local y el dashboard React. Se verificó que el endpoint \texttt{GET /api/energy/current} devolvía una respuesta HTTP \texttt{200 OK} y que los valores de consumo, producción solar, batería, red eléctrica, precio y modo de funcionamiento coincidían con los representados en el dashboard.
+
+Esta prueba permitió validar el recorrido funcional desde la ESP32 física hasta React, utilizando mediciones energéticas simuladas y el Backend local.
+
+Sin embargo, estas pruebas no demuestran todavía la persistencia en Supabase PostgreSQL ni la compatibilidad con el mecanismo de autenticación incorporado en la PR \#48.
 
 Las tareas pendientes se mantendrán identificadas hasta disponer de pruebas y referencias verificables. Los resultados de nuevas integraciones se incorporarán a esta memoria cuando hayan sido comprobados por el equipo, antes de la entrega definitiva del Sprint 3.
 
@@ -1046,13 +1067,41 @@ La compatibilidad entre este nuevo mecanismo de autenticación y el firmware de 
 
 La Pull Request también prepara archivos de despliegue. La publicación en Vercel permanece pendiente debido a una limitación del servicio indicada en la propia PR.
 
+
 \section{Incidencias y seguridad}
 
-Durante la configuración del entorno se detectaron problemas iniciales de conectividad Wi-Fi y de acceso al servicio Backend. Estas incidencias se resolvieron ajustando la configuración local de red y ejecutando la API en una dirección accesible para la ESP32.
+Durante las pruebas del Sprint 3 se detectaron problemas iniciales de conectividad Wi-Fi y de acceso al Backend ASP.NET Core. Estas incidencias se resolvieron ajustando la configuración local de red y ejecutando la API en una dirección accesible para la ESP32.
 
-El archivo \texttt{include/secrets.h} contiene la configuración local del dispositivo y se encuentra excluido del seguimiento de Git. Esta separación permite mantener las credenciales fuera de los nuevos commits del firmware.
+Durante una revisión física del dispositivo, el profesor advirtió sobre la posibilidad de recuperar las credenciales Wi-Fi almacenadas en el firmware de la ESP32.
 
-No obstante, se identificó una posible exposición de credenciales Wi-Fi en el historial del repositorio y en material de diagnóstico compartido. Queda pendiente confirmar la desactivación de las credenciales afectadas y revisar las medidas de seguridad correspondientes.
+El archivo \texttt{include/secrets.h} contiene las credenciales de conexión y está excluido del seguimiento de Git mediante \texttt{.gitignore}. También se comprobó que dicho archivo no aparece en el historial Git revisado. No se ha confirmado la publicación de la contraseña real en el repositorio.
+
+Sin embargo, las credenciales definidas en ese archivo pueden incorporarse al firmware durante la compilación. Por tanto, mantener \texttt{secrets.h} fuera de Git no garantiza la protección de las credenciales frente a una inspección física del dispositivo.
+
+\subsection{Medidas correctivas aplicadas}
+
+El 29 de noviembre de 2026 se realizaron las siguientes acciones:
+
+\begin{itemize}
+    \item Se cambió la contraseña del punto de acceso móvil utilizado por la ESP32.
+    \item Se actualizó el archivo local \texttt{secrets.h} con la nueva configuración.
+    \item Se recompiló y cargó nuevamente el firmware mediante PlatformIO.
+    \item Se verificó la conexión Wi-Fi con las nuevas credenciales.
+    \item Se comprobó la sincronización horaria mediante NTP.
+    \item Se confirmó el envío de telemetría al Backend local, obteniendo una respuesta HTTP 201 Created.
+\end{itemize}
+
+La compilación y la carga del firmware finalizaron correctamente. La ESP32 continuó generando mediciones energéticas simuladas y comunicándose con el Backend después del cambio de contraseña.
+
+\subsection{Resultado y limitaciones}
+
+La contraseña anterior del punto de acceso móvil fue sustituida y se verificó el funcionamiento del prototipo con la nueva configuración.
+
+Esta medida reduce el riesgo inmediato, pero no elimina la posibilidad de recuperar las nuevas credenciales del firmware mediante acceso físico.
+
+Como mejora futura se plantea estudiar mecanismos de aprovisionamiento seguro de credenciales y las protecciones de memoria y arranque disponibles para la plataforma ESP32.
+
+No se publicarán contraseñas, tokens ni configuraciones privadas en GitHub ni en las evidencias del proyecto.
 
 \section{Gestión del repositorio y evidencias}
 
@@ -1070,39 +1119,88 @@ docs/sprint3/evidencias-esp32.md
 
 Este documento registra el entorno de pruebas, los resultados obtenidos, las incidencias detectadas y las verificaciones todavía pendientes.
 
+
 \section{Trabajo pendiente y estado de integración}
 
-La PR \#48 incorpora la implementación de persistencia energética mediante PostgreSQL y Supabase. Según las pruebas documentadas por Raúl, se ha comprobado el almacenamiento y la recuperación de mediciones. Sin embargo, estos cambios todavía están pendientes de revisión e integración en \texttt{main}.
+Durante el Sprint 3 se ha validado la comunicación entre la ESP32 física y el Backend ASP.NET Core, así como la visualización de los datos energéticos en el dashboard React.
 
-También permanece pendiente comprobar el funcionamiento conjunto de la ESP32 física, el Backend actualizado, Supabase y el dashboard React. Debe verificarse especialmente la compatibilidad del firmware con el mecanismo de autenticación incorporado al Backend.
+El 29 de noviembre de 2026 se realizaron pruebas de integración utilizando el Backend local. Se comprobó que las mediciones generadas por la ESP32 llegaban correctamente a la API y que React representaba los valores recibidos.
 
-En materia de seguridad, queda pendiente confirmar la desactivación de las credenciales identificadas durante la revisión del repositorio. La validación demostrada directamente en nuestras pruebas continúa siendo la comunicación HTTP entre la ESP32 física y el Backend ASP.NET Core.
+También se verificaron los endpoints principales del Backend:
+
+\begin{itemize}
+    \item \texttt{POST /api/telemetry}: recepción de telemetría mediante HTTP 201.
+    \item \texttt{GET /api/health}: comprobación del estado del servicio.
+    \item \texttt{GET /api/energy/current}: consulta de la medición actual.
+    \item \texttt{GET /api/energy/history}: consulta del histórico de mediciones.
+\end{itemize}
+
+Las pruebas incluyeron la validación del contrato JSON, la coherencia de las unidades energéticas y el rechazo de solicitudes incorrectas mediante respuestas HTTP 400.
+
+La PR \#48 incorpora avances relacionados con la persistencia mediante PostgreSQL y Supabase. Según las verificaciones documentadas por Raúl, el Backend actualizado permite almacenar y recuperar mediciones. Sin embargo, estos cambios todavía están pendientes de revisión e integración en la rama principal.
+
+Por tanto, siguen pendientes las siguientes verificaciones:
+
+\begin{itemize}
+    \item Comprobar la comunicación de la ESP32 física con el Backend actualizado.
+    \item Verificar la autenticación exigida por el nuevo endpoint de telemetría.
+    \item Confirmar la inserción y recuperación de mediciones en Supabase PostgreSQL.
+    \item Repetir la prueba completa desde la ESP32 hasta React utilizando el Backend con persistencia.
+    \item Finalizar la revisión e integración de las Pull Requests abiertas.
+\end{itemize}
+
+En materia de seguridad, se sustituyó la contraseña del punto de acceso móvil y se volvió a cargar el firmware de la ESP32. La conectividad con las nuevas credenciales quedó verificada. La protección frente a la recuperación física de credenciales incorporadas al firmware se mantiene como mejora futura.
+
+La aplicación Android queda fuera del alcance de las pruebas de integración de este Sprint.
 
 % =========================================================
 % CONCLUSIÓN
 % =========================================================
 
+
 \chapter*{Conclusión}
 \addcontentsline{toc}{chapter}{Conclusión}
 
-El Sprint 1 permitió establecer la organización inicial de AhorraTenergia, definir su arquitectura y preparar las herramientas de gestión y documentación del proyecto. La Sprint Review y la Retrospectiva permitieron evaluar los resultados obtenidos y detectar mejoras relacionadas con la planificación, la revisión de Pull Requests y el registro de evidencias.
+El desarrollo de AhorraTenergia durante los tres primeros Sprints ha permitido avanzar desde la planificación inicial hasta la implementación y validación de un prototipo funcional de gestión energética basado en datos simulados.
 
-Durante el Sprint 2 se desarrolló el primer incremento funcional del prototipo. El equipo estableció un contrato común de datos, implementó una API REST mediante ASP.NET Core, desarrolló el firmware de generación de telemetría para ESP32 y construyó un dashboard React conectado al Backend. La integración demostrada permitió intercambiar y representar información energética simulada, aunque la persistencia en Supabase PostgreSQL quedó pendiente para una iteración posterior.
+Durante el Sprint 1 se definieron la arquitectura del sistema, los objetivos del proyecto, la organización del equipo y las herramientas de gestión. Se estableció GitHub como repositorio principal y se prepararon los primeros documentos técnicos y de planificación.
 
-El Sprint 3 ha permitido avanzar en la validación del sistema mediante pruebas sobre una ESP32-WROVER física. Se comprobó la compilación y carga del firmware, la conectividad Wi-Fi, la sincronización horaria mediante NTP y la generación periódica de mediciones energéticas simuladas. También se verificó la comunicación con el Backend ASP.NET Core mediante solicitudes al endpoint \texttt{POST /api/telemetry} y respuestas HTTP \texttt{201 Created}.
+En el Sprint 2 se desarrollaron los componentes principales del prototipo: el firmware de la ESP32 en C++, el Backend ASP.NET Core y el dashboard React. Se estableció un contrato común de datos para permitir el intercambio de mediciones energéticas simuladas entre los distintos componentes.
 
-El flujo comprobado específicamente durante estas pruebas fue:
+El Sprint 3 se centró en validar el funcionamiento del sistema sobre una ESP32 física y comprobar la integración entre sus componentes.
+
+Durante las pruebas realizadas los días 28 y 29 de noviembre de 2026 se verificaron los siguientes resultados:
+
+\begin{itemize}
+    \item Compilación y carga correcta del firmware en la ESP32-WROVER.
+    \item Conexión Wi-Fi y sincronización horaria mediante NTP.
+    \item Generación de telemetría energética simulada cada cinco segundos.
+    \item Comunicación con el Backend ASP.NET Core mediante respuestas HTTP 201.
+    \item Validación del formato JSON y de la coherencia de las mediciones energéticas.
+    \item Funcionamiento de los endpoints principales de consulta y recepción de datos.
+    \item Rechazo de solicitudes incorrectas mediante respuestas HTTP 400.
+    \item Visualización en React de los datos recibidos desde el Backend local.
+\end{itemize}
+
+El recorrido funcional comprobado durante las pruebas de integración fue:
 
 \begin{center}
-\texttt{ESP32 física \flecha{} ASP.NET Core}
+\texttt{ESP32 física \flecha{} ASP.NET Core \flecha{} React}
 \end{center}
 
-Este resultado confirma que el firmware puede ejecutarse sobre el dispositivo físico y comunicarse con la API. Sin embargo, las respuestas HTTP obtenidas no permiten confirmar por sí solas la persistencia de los registros en Supabase ni la actualización del dashboard React con las mediciones de estas pruebas. La validación completa del recorrido requiere evidencias adicionales de integración.
+Este resultado demuestra que los componentes principales pueden intercambiar y representar mediciones energéticas simuladas de forma coherente.
 
-En la gestión del proyecto se han preparado evidencias técnicas vinculadas al Issue \#47. La PR \#46, dedicada a la limpieza de archivos generados durante la compilación, fue aprobada y fusionada en \texttt{main} el 28 de noviembre de 2026. Asimismo, la PR \#48 recoge los avances de persistencia en Supabase, todavía pendientes de integración. Continúa abierta la verificación de las incidencias de seguridad relacionadas con posibles credenciales expuestas.
+En paralelo, se avanzó en la implementación de la persistencia mediante PostgreSQL y Supabase, recogida en la PR \#48. Las pruebas documentadas por el responsable del Backend indican resultados satisfactorios en su entorno. No obstante, sigue pendiente verificar de forma conjunta la comunicación de la ESP32 física con el Backend actualizado, su autenticación y el almacenamiento y recuperación de mediciones en Supabase.
 
+En materia de seguridad, se atendió la observación realizada por el profesor durante una revisión física de la ESP32. Se sustituyó la contraseña del punto de acceso móvil, se actualizó la configuración local y se cargó nuevamente el firmware. Posteriormente se verificó la conectividad con las nuevas credenciales.
 
-En conjunto, los tres Sprints muestran una evolución progresiva desde la planificación inicial hasta el desarrollo de componentes funcionales y su validación parcial sobre hardware físico. Los próximos trabajos deberán centrarse en revisar e integrar la persistencia desarrollada, comprobar el recorrido completo de los datos hasta el dashboard React, resolver las incidencias de seguridad y completar las evidencias del Sprint 3. Estas actuaciones permitirán consolidar una versión del prototipo más completa y verificable.
+Esta corrección reduce el riesgo inmediato, aunque la protección de las credenciales incorporadas al firmware frente a su extracción física se mantiene como mejora futura.
+
+La gestión del proyecto también permitió consolidar el seguimiento mediante Issues, Pull Requests y evidencias técnicas. La PR \#46 fue revisada y fusionada, mientras que las PR \#48 y \#49 permanecen pendientes de completar su proceso de integración.
+
+El prototipo validado utiliza exclusivamente mediciones simuladas. No se han realizado conexiones a instalaciones eléctricas reales ni pruebas de conmutación de energía doméstica. La aplicación Android tampoco forma parte de las pruebas de integración de este Sprint.
+
+En conclusión, AhorraTenergia dispone de una base funcional demostrada mediante la integración de la ESP32 física, el Backend local y React. Para completar los objetivos pendientes del Sprint 3 será necesario validar la persistencia en Supabase, comprobar la compatibilidad con el Backend actualizado y consolidar las evidencias definitivas en el repositorio.
 
 \section*{Fuentes de referencia}
 

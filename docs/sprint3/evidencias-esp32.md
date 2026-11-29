@@ -121,19 +121,35 @@ No permiten confirmar por sí solas el almacenamiento de las mediciones en Supab
 | Configuración Wi-Fi incorrecta | Ajuste de la conexión utilizada | Resuelta |
 | Dirección local del Backend desactualizada | Actualización de `BACKEND_URL` en `secrets.h` | Resuelta |
 | Error HTTP -1 | Inicio del Backend y corrección de conectividad | Resuelta |
-| Contraseña Wi-Fi antigua encontrada en historial Git | Revisión de exposición y desactivación | Pendiente de cierre |
+| Posible recuperación de credenciales Wi-Fi desde el firmware de la ESP32 | Cambio de contraseña del punto de acceso móvil, actualización de `secrets.h`, recarga del firmware y prueba de conectividad | Mitigación inmediata verificada; protección del firmware pendiente de mejora |
 
 ## 5. Seguridad
 
-Se verificó que:
+Durante una revisión física de la ESP32, el profesor advirtió sobre la posibilidad de recuperar la contraseña Wi-Fi almacenada en el dispositivo.
 
-- `secrets.h` está excluido del seguimiento de Git.
-- El firmware utiliza las variables `WIFI_SSID`, `WIFI_PASSWORD` y `BACKEND_URL`.
-- La contraseña actual es diferente del valor encontrado en un commit histórico.
+Se comprobó que `include/secrets.h` está excluido del seguimiento de Git mediante `.gitignore` y que no figura en el historial Git revisado. No se ha confirmado una exposición de la contraseña real en el repositorio.
 
-La contraseña histórica debe considerarse potencialmente expuesta si correspondía a una red real. Queda pendiente confirmar su desactivación y decidir si es necesario sanear el historial del repositorio.
+Sin embargo, las credenciales definidas en `secrets.h` pueden incorporarse al firmware durante la compilación, por lo que excluir dicho archivo de Git no garantiza su protección frente a una inspección física del dispositivo.
 
-No se publicarán credenciales, tokens ni configuraciones privadas como evidencias.
+### Medidas correctivas — 29/11/2026
+
+- Se cambió la contraseña del punto de acceso móvil utilizado para las pruebas.
+- Se actualizó el archivo local `include/secrets.h`.
+- Se recompiló el firmware y se cargó nuevamente en la ESP32 física mediante PlatformIO.
+- La compilación y la carga finalizaron con `SUCCESS`.
+- Se verificó la conexión Wi-Fi con las nuevas credenciales.
+- Se confirmó la sincronización NTP.
+- Se comprobó el envío de telemetría al Backend local mediante HTTP 201.
+
+### Resultado y limitaciones
+
+La credencial anterior del punto de acceso móvil fue sustituida y el prototipo funciona correctamente con la nueva configuración.
+
+Esta medida reduce el riesgo inmediato, pero no protege por sí sola las nuevas credenciales que puedan quedar incorporadas al firmware. El aprovisionamiento seguro y la protección frente a la extracción del firmware se consideran mejoras técnicas futuras.
+
+No se publicarán contraseñas, tokens ni otros secretos en las evidencias del proyecto.
+
+La verificación de conectividad se realizó con el Backend local y no demuestra persistencia en Supabase.
 
 ## 6. Evidencias y referencias
 

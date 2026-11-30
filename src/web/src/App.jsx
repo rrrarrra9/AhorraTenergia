@@ -24,6 +24,38 @@ import {
 
 import './App.css'
 
+/*
+ * Convierte el timestamp recibido del backend
+ * en una fecha y hora legible.
+ *
+ * Si falta o no es válido, mostramos un texto seguro.
+ */
+function formatTimestamp(timestamp) {
+  if (
+    typeof timestamp !== 'string' ||
+    timestamp.trim() === ''
+  ) {
+    return 'Sin información'
+  }
+
+  const date = new Date(timestamp)
+
+  if (Number.isNaN(date.getTime())) {
+    return 'Sin información'
+  }
+
+  return new Intl.DateTimeFormat('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Europe/Madrid'
+  }).format(date)
+}
+
 function App() {
 
   // Estado inicial: esperamos la primera carga.
@@ -308,14 +340,28 @@ function App() {
           <EnergyChart history={history} />
 
           {/* Información adicional del sistema. */}
-          <section className="dashboard-info">
+<section className="dashboard-info">
 
-            <p>
-              <strong>Modo del sistema: </strong>
-              {energy.systemMode}
-            </p>
+  <p>
+    <strong>Modo del sistema: </strong>
+    {energy.systemMode}
+  </p>
 
-          </section>
+  <p>
+    <strong>Última actualización: </strong>
+    <time
+      dateTime={
+        typeof energy.timestamp === 'string' &&
+        !Number.isNaN(new Date(energy.timestamp).getTime())
+          ? energy.timestamp
+          : undefined
+      }
+    >
+      {formatTimestamp(energy.timestamp)}
+    </time>
+  </p>
+
+</section>
 
         </>
       )}

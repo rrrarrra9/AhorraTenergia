@@ -273,6 +273,34 @@ No se ha demostrado todavía, mediante estas pruebas, la persistencia en Supabas
 
 La PR #48 contiene una nueva versión de integración, cuya revisión `9b4db84` incorpora autenticación Bearer para el envío desde ESP32. Su funcionamiento sobre la placa física deberá verificarse en una prueba posterior.
 
+### 3.8. Verificación del Backend actualizado con React — 30/11/2026
+
+Se probó localmente el Backend de la PR #48, revisión `9b4db84`, mediante una copia independiente del repositorio.
+
+**Entorno utilizado:**
+
+- Backend ASP.NET Core en `http://127.0.0.1:5053`.
+- Dashboard React/Vite en `http://127.0.0.1:5174`.
+- Proxy de Vite dirigido al Backend del puerto 5053.
+- Almacenamiento temporal en memoria, sin conexión a Supabase.
+
+**Resultados comprobados:**
+
+- `GET /api/health`: servicio operativo.
+- `POST /api/telemetry`: HTTP 201 con una medición simulada.
+- `GET /api/energy/current`: recuperación correcta de la nueva medición.
+- `GET /api/energy/history?limit=20`: cuatro mediciones.
+- Dashboard React: representación correcta del consumo (2,50 kW), producción solar (1,50 kW), batería (65 %), potencia de batería (0,50 kW), red (0,50 kW) y precio (0,18 €/kWh).
+- Gráfico histórico: cuatro puntos de medición.
+
+**Evidencia visual:**
+
+[Captura del dashboard conectado al Backend actualizado](capturas/react-backend-pr48-20261130.png).
+
+**Alcance de esta prueba:** se verificó la comunicación entre React y el Backend actualizado. La medición de prueba se envió desde PowerShell, no desde la ESP32 física.
+
+Esta comprobación no demuestra autenticación Bearer ni persistencia en Supabase PostgreSQL. La integración física completa permanece pendiente.
+
 ## 4. Incidencias detectadas
 
 | Incidencia | Tratamiento | Estado |
@@ -324,7 +352,7 @@ La verificación de conectividad se realizó con el Backend local y no demuestra
 
 **Evidencias incorporadas:** extractos originales depurados de compilación, carga, conexión Wi-Fi, sincronización NTP, solicitud JSON y respuesta HTTP 201.
 
-**Pendiente:** incorporar capturas de las pruebas físicas y verificar la nueva integración con autenticación y persistencia en Supabase.
+**Pendiente:** verificar la integración de la ESP32 física con el Backend autenticado y la persistencia en Supabase PostgreSQL. Las capturas de ESP32 y React ya están incorporadas.
 
 ## 7. Conclusión
 

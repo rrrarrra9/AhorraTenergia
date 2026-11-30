@@ -19,6 +19,7 @@
 \usepackage{ragged2e}
 \usepackage{lastpage}
 \usepackage{caption}
+\usepackage{graphicx}
 
 \definecolor{forest}{HTML}{184C3F}
 \definecolor{mint}{HTML}{E9F2EE}
@@ -133,7 +134,7 @@ Sprint 3: entrega prevista 1 de diciembre de 2026\par
 \vspace{0.55cm}
 
 {\small\color{muted}
-Edición en preparación para la entrega del Sprint 3, actualizada el 29/11/2026.
+Edición en preparación para la entrega del Sprint 3, actualizada el 30/11/2026.
 Recoge el trabajo de los Sprints 1 y 2 y los avances verificados del Sprint 3.
 Las funcionalidades todavía pendientes se identificarán expresamente.
 \par}
@@ -232,7 +233,6 @@ El Sprint 3 se centra en consolidar el incremento funcional del Sprint 2 y ampli
 
 Durante las pruebas del 28 de noviembre de 2026 se verificó la compilación y carga del firmware en una ESP32-WROVER, la conexión Wi-Fi, la sincronización horaria mediante NTP y la generación periódica de telemetría simulada. También se confirmó el envío de mediciones al Backend mediante \texttt{POST /api/telemetry}, obteniendo respuestas HTTP \texttt{201 Created}.
 
-
 El 28 de noviembre se validó la comunicación entre la ESP32 física y el Backend local. El 29 de noviembre también se comprobó la representación de las mediciones recibidas en el dashboard React.
 
 El recorrido funcional validado fue:
@@ -245,7 +245,7 @@ Estas pruebas utilizaron telemetría energética simulada y almacenamiento tempo
 
 La persistencia mediante Supabase PostgreSQL y la compatibilidad con el Backend actualizado de la PR \#48 siguen pendientes de validación conjunta.
 
-Los resultados se documentan en los Issues \#19 y \#47 y en el archivo \texttt{docs/sprint3/evidencias-esp32.md}.
+Los resultados se documentan en los Issues \#19 y \#47 y en las \src{https://github.com/rrrarrra9/AhorraTenergia/blob/Hebert_Calderon/docs/sprint3/evidencias-esp32.md}{evidencias de validación de la ESP32}.
 
 % =========================================================
 % CAPÍTULO 2
@@ -547,7 +547,12 @@ El Backend se encuentra en:
 src/backend/AhorraTenergia.Api/
 \end{verbatim}
 
-La API se desarrolló con ASP.NET Core y expone los cuatro endpoints acordados.
+
+La API se desarrolló con ASP.NET Core utilizando el modelo Minimal API. Las rutas HTTP se definen directamente en el archivo \texttt{Program.cs}, mediante los métodos \texttt{MapGet} y \texttt{MapPost}, sin necesidad de controladores MVC.
+
+Durante el Sprint 2 se implementaron cuatro endpoints: recepción de telemetría, consulta del estado actual, consulta del histórico y comprobación del estado del servicio.
+
+Las mediciones se almacenaban temporalmente en memoria. Esta implementación permitió validar el contrato JSON y la comunicación con la ESP32 y React antes de incorporar la persistencia en PostgreSQL.
 
 \subsection{Modelo de datos}
 
@@ -1053,20 +1058,82 @@ Durante las pruebas se observaron varias solicitudes consecutivas con respuesta 
 
 Estos resultados confirman la comunicación HTTP entre la ESP32 física y el Backend. Sin embargo, la recepción de una respuesta satisfactoria no demuestra por sí sola el almacenamiento de las mediciones en Supabase PostgreSQL.
 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[
+        width=0.95\linewidth,
+        height=0.32\textheight,
+        keepaspectratio
+    ]{../sprint3/capturas/esp32-http-201.png}
+    \caption{Prueba real de comunicación entre la ESP32 física y el Backend local ASP.NET Core, realizada el 30 de noviembre de 2026. Se muestra el envío de telemetría y la respuesta HTTP 201.}
+    \label{fig:esp32-http-201}
+\end{figure}
+
 \section{Avances del Backend y persistencia en Supabase}
 
-Durante el Sprint 3 se preparó la PR \#48, relacionada con la implementación de persistencia energética mediante PostgreSQL y Supabase. Este trabajo amplía el Backend ASP.NET Core desarrollado durante el Sprint 2 y permite avanzar desde el almacenamiento temporal hacia una base de datos persistente.
+Durante el Sprint 3, Raúl preparó la PR \#48 para incorporar persistencia en PostgreSQL mediante Supabase.
 
-La Pull Request incorpora una migración SQL versionada para representar viviendas, dispositivos y mediciones energéticas. También incluye los cambios necesarios para almacenar telemetría y recuperar el estado actual y el histórico desde el Backend.
+La implementación mantiene el modelo Minimal API y utiliza la biblioteca \texttt{Npgsql} para establecer conexiones directas con PostgreSQL. El Backend centraliza el acceso a la base de datos, de forma que React y la ESP32 no necesitan conectarse directamente a Supabase.
 
-Según las pruebas documentadas por Raúl en la PR \#48, se verificó la comunicación con PostgreSQL mediante Docker Compose y la recuperación de mediciones almacenadas en Supabase. Asimismo, se comprobó que el endpoint de telemetría del entorno de contenedores requiere un token de acceso y rechaza las solicitudes sin autorización.
+\subsection{Modos de almacenamiento}
 
-Estos resultados corresponden a las verificaciones registradas por el responsable del Backend. La PR continúa pendiente de revisión e integración en \texttt{main}.
+El componente \texttt{MeasurementStore} admite dos modos de funcionamiento:
 
-La compatibilidad entre este nuevo mecanismo de autenticación y el firmware de la ESP32 física deberá comprobarse antes de considerar validado el recorrido completo hasta Supabase.
+\begin{itemize}
+    \item \textbf{Modo en memoria:} cuando no se configura una cadena de conexión PostgreSQL, las mediciones se almacenan en una lista local. Este fue el modo utilizado en las pruebas físicas registradas en el Issue \#19.
+    \item \textbf{Modo persistente:} las mediciones se insertan y consultan en PostgreSQL mediante la biblioteca \texttt{Npgsql}.
+\end{itemize}
 
-La Pull Request también prepara archivos de despliegue. La publicación en Vercel permanece pendiente debido a una limitación del servicio indicada en la propia PR.
+Para activar el modo persistente, el Backend utiliza la clave de configuración:
 
+\begin{center}
+\texttt{ConnectionStrings:Energy}
+\end{center}
+
+
+El esquema SQL versionado de la PR \#48 representa viviendas, dispositivos y mediciones energéticas. El rol de base de datos utilizado por la API dispone de permisos limitados para las operaciones de inserción y consulta necesarias.
+
+\subsection{Autenticación de telemetría}
+
+El Backend actualizado permite proteger el endpoint \texttt{POST /api/telemetry} mediante un token Bearer opaco, configurado con \texttt{Telemetry:Token}.
+
+Este mecanismo no utiliza JWT. El servidor comprueba el token recibido en la cabecera HTTP \texttt{Authorization}.
+
+Cuando se utiliza PostgreSQL, la configuración exige disponer de un token para recibir telemetría.
+
+Según las verificaciones documentadas por Raúl en la PR \#48:
+
+\begin{itemize}
+    \item Una solicitud de telemetría sin token válido devuelve HTTP \texttt{401 Unauthorized}.
+    \item Una solicitud autenticada con datos válidos devuelve HTTP \texttt{201 Created}.
+    \item La medición almacenada puede recuperarse posteriormente mediante los endpoints de consulta.
+\end{itemize}
+
+Las pruebas anteriores con el Backend local, registradas en el Issue \#19, también verificaron respuestas HTTP \texttt{400 Bad Request} ante entradas inválidas.
+
+\subsection{Estado de integración}
+
+La revisión anterior del firmware, identificada en la PR \#48 mediante el commit \texttt{27cb026}, todavía no incorporaba el encabezado Bearer necesario para comunicarse con el Backend autenticado.
+
+Posteriormente, el commit \texttt{9b4db84} incorporó cambios en el firmware para admitir el token Bearer y conexiones HTTPS con verificación del certificado del servidor.
+
+Estos cambios todavía requieren una nueva prueba física con la ESP32. No deben confundirse con las pruebas realizadas anteriormente contra el Backend local sin persistencia.
+
+Raúl documentó en la PR \#48 pruebas de almacenamiento y recuperación de mediciones utilizando PostgreSQL y Supabase. Estas verificaciones corresponden al entorno del responsable del Backend.
+
+La prueba conjunta de la ESP32 física, el Backend autenticado, Supabase PostgreSQL y React permanece pendiente.
+
+\subsection{Referencias de verificación}
+
+Los resultados y el código de esta integración pueden consultarse en:
+
+\begin{itemize}
+    \item \src{https://github.com/rrrarrra9/AhorraTenergia/pull/48}{PR \#48: Backend, PostgreSQL, Supabase y autenticación}.
+    \item \src{https://github.com/rrrarrra9/AhorraTenergia/issues/19}{Issue \#19: pruebas locales de integración}.
+    \item \src{https://github.com/rrrarrra9/AhorraTenergia/issues/47}{Issue \#47: validación física de la ESP32}.
+\end{itemize}
+
+La publicación en Vercel continúa pendiente debido a la limitación del servicio registrada en la PR \#48.
 
 \section{Incidencias y seguridad}
 

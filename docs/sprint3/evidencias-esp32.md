@@ -2,7 +2,7 @@
 
 **Proyecto:** AhorraTenergia
 **Sprint:** 3 — Integración y validación del MVP
-**Fecha de las pruebas:** 28/11/2026
+**Fecha de las pruebas:** 28, 29 y 30/11/2026
 **Fecha límite:** 01/12/2026
 **Responsable:** Hebert Calderon
 **Estado:** Pruebas funcionales superadas. Evidencias pendientes de integración y revisión.
@@ -114,6 +114,165 @@ Estas pruebas confirman la comunicación HTTP y el procesamiento de solicitudes 
 
 No permiten confirmar por sí solas el almacenamiento de las mediciones en Supabase PostgreSQL.
 
+### 3.6. Registros verificables de la prueba física
+
+**Fechas de las pruebas documentadas:** 29 y 30/11/2026.
+
+**Equipo:** ESP32-WROVER conectada mediante USB.
+
+**Versiones de referencia:**
+- Firmware ESP32: última modificación de `main.cpp` en `9032aad`.
+- Backend ASP.NET Core: última modificación de `Program.cs` en `9ed9886`.
+- Backend utilizado: versión local anterior a la integración de Supabase de la PR #48.
+- Almacenamiento utilizado: temporal, en memoria.
+
+Los hashes anteriores identifican las revisiones del código fuente. No constituyen una verificación independiente del binario ejecutado.
+
+#### Compilación y carga del firmware — 30/11/2026
+
+Se ejecutó PlatformIO sobre la ESP32-WROVER física utilizando el entorno `esp-wrover-kit`.
+
+La ejecución comprobó el firmware previamente compilado y lo cargó en la placa mediante el puerto COM16.
+
+**Extracto real depurado de PlatformIO:**
+
+```text
+Processing esp-wrover-kit (platform: espressif32; board: esp-wrover-kit; framework: arduino)
+
+PLATFORM: Espressif 32 (8.0.0) > Espressif ESP-WROVER-KIT
+HARDWARE: ESP32 240MHz, 320KB RAM, 4MB Flash
+
+Building in release mode
+Retrieving maximum program size .pio\build\esp-wrover-kit\firmware.elf
+Checking size .pio\build\esp-wrover-kit\firmware.elf
+
+RAM:   [==        ]  15.1% (used 49384 bytes from 327680 bytes)
+Flash: [========= ]  85.8% (used 1124279 bytes from 1310720 bytes)
+
+Configuring upload protocol...
+CURRENT: upload_protocol = esptool
+Looking for upload port...
+Auto-detected: COM16
+Uploading .pio\build\esp-wrover-kit\firmware.bin
+
+esptool v5.4.0
+Serial port COM16:
+Connecting....
+Connected to ESP32 on COM16:
+Chip type: ESP32-D0WDQ6 (revision v1.0)
+
+Uploading stub flasher...
+Running stub flasher...
+Stub flasher running.
+
+Verifying written data...
+Hash of data verified.
+
+Writing at 0x001266d0 ============================== 100.0% 687.76kB/687.76kB [17s]
+Wrote 1140432 bytes (704267 compressed) at 0x00010000 in 17.3 seconds (526.1 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Hard resetting via RTS pin...
+========================= [SUCCESS] Took 30.69 seconds =========================
+```
+
+**Código de salida del proceso:** `0`.
+
+**Resultado:** firmware cargado y verificado correctamente en la ESP32 física.
+
+El extracto procede del registro real del 30/11/2026. Se han omitido rutas personales, la dirección MAC del dispositivo y líneas repetitivas de progreso.
+
+Esta ejecución reutilizó artefactos de compilación existentes, por lo que no demuestra una compilación completa desde cero.
+
+#### Conexión y sincronización NTP — 30/11/2026
+
+Durante una ejecución inicial se observó que la ESP32 enviaba mediciones con el timestamp de respaldo `1970-01-01T00:00:00Z`.
+
+Aunque el Backend devolvía HTTP 201, estas respuestas no permitían considerar validada la sincronización NTP.
+
+Se reinició físicamente la ESP32 mediante el botón de reinicio y se observó el siguiente registro real en el monitor serie:
+
+```text
+Conectando a Wi-Fi...
+...
+Wi-Fi conectado
+[Dirección IP local omitida]
+Sincronizando hora mediante NTP...
+...........
+Hora sincronizada correctamente.
+AhorraTenergia - Simulador ESP32
+Generando telemetria cada 5 segundos...
+```
+
+**Resultado:** sincronización NTP correcta después del reinicio.
+
+#### Intercambio HTTP real — 30/11/2026
+
+Se obtuvo el siguiente intercambio de telemetría desde la ESP32 física, utilizando el Backend local con almacenamiento temporal en memoria.
+
+**Timestamp UTC:** `2026-11-30T13:54:01Z`.
+
+**Solicitud POST /api/telemetry:**
+
+```json
+{"homeId":"home-01","deviceId":"esp32-01","timestamp":"2026-11-30T13:54:01Z","consumptionPowerKw":1.23,"solarProductionPowerKw":1.92,"batteryLevelPercent":68.03,"batteryPowerKw":-0.69,"gridPowerKw":0.00}
+```
+
+**Respuesta HTTP:**
+
+```text
+Codigo HTTP recibido: 201
+Respuesta del Backend:
+```
+
+```json
+{"homeId":"home-01","deviceId":"esp32-01","timestamp":"2026-11-30T13:54:01+00:00","consumptionPowerKw":1.23,"solarProductionPowerKw":1.92,"batteryLevelPercent":68.03,"batteryPowerKw":-0.69,"gridPowerKw":0,"electricityPriceEurKwh":0.18,"systemMode":"automatic"}
+```
+
+La solicitud contiene los ocho campos del contrato de telemetría.
+
+La respuesta conserva los datos y añade los dos campos gestionados por el Backend:
+
+- `electricityPriceEurKwh`: 0.18.
+- `systemMode`: automatic.
+
+Una segunda medición, con timestamp `2026-11-30T13:54:06Z`, también recibió HTTP 201.
+
+Los intercambios anteriores son transcripciones reales del monitor serie del 30/11/2026. Se ha omitido la dirección IP privada.
+
+**Alcance de la prueba:** ESP32 física → Backend ASP.NET Core local → almacenamiento en memoria.
+
+**Pendiente:** repetir la prueba con el Backend autenticado y verificar la persistencia en Supabase PostgreSQL.
+
+### 3.7. Pruebas complementarias de integración
+
+El 29/11/2026 también se realizaron pruebas separadas para comprobar el contrato de datos, el dashboard React y las validaciones HTTP.
+
+**INT-02 — Validación energética**
+
+Se comprobaron 13 intercambios con respuestas HTTP 201, timestamps UTC, campos del contrato y balance energético con una desviación máxima de 0,01 kW por redondeo.
+
+[Resultado INT-02](https://github.com/rrrarrra9/AhorraTenergia/issues/19#issuecomment-7255270801)
+
+**INT-06 — Integración con React**
+
+En una prueba local separada, React mostró las mediciones recibidas desde la ESP32 a través del Backend ASP.NET Core. Se comprobaron los valores del JSON y su correspondencia con el dashboard.
+
+[Resultado INT-06](https://github.com/rrrarrra9/AhorraTenergia/issues/19#issuecomment-7255486474)
+
+**INT-07 — Validaciones HTTP**
+
+Se ejecutaron cuatro solicitudes incorrectas. Todas devolvieron HTTP 400, según lo esperado.
+
+[Resultado INT-07](https://github.com/rrrarrra9/AhorraTenergia/issues/19#issuecomment-7255589882)
+
+**Limitación de estas pruebas:** se utilizó el Backend local con almacenamiento temporal en memoria.
+
+No se ha demostrado todavía, mediante estas pruebas, la persistencia en Supabase ni la compatibilidad con la autenticación del Backend actualizado.
+
+La PR #48 contiene una nueva versión de integración, cuya revisión `9b4db84` incorpora autenticación Bearer para el envío desde ESP32. Su funcionamiento sobre la placa física deberá verificarse en una prueba posterior.
+
 ## 4. Incidencias detectadas
 
 | Incidencia | Tratamiento | Estado |
@@ -155,16 +314,26 @@ La verificación de conectividad se realizó con el Backend local y no demuestra
 
 - [Issue #47 — Validación ESP32](https://github.com/rrrarrra9/AhorraTenergia/issues/47).
 - [Issue #19 — Pruebas de integración](https://github.com/rrrarrra9/AhorraTenergia/issues/19).
-- `src/esp32/platformio.ini` — Configuración del proyecto.
+- [Resultado INT-02 — Validación energética](https://github.com/rrrarrra9/AhorraTenergia/issues/19#issuecomment-7255270801).
+- [Resultado INT-06 — Integración Backend y React](https://github.com/rrrarrra9/AhorraTenergia/issues/19#issuecomment-7255486474).
+- [Resultado INT-07 — Validaciones HTTP](https://github.com/rrrarrra9/AhorraTenergia/issues/19#issuecomment-7255589882).
+- [Captura real de la prueba ESP32 y HTTP 201 — 30/11/2026](capturas/esp32-http-201.png).
+- `src/esp32/platformio.ini` — Configuración de PlatformIO.
 - `src/esp32/src/main.cpp` — Firmware utilizado.
 - `docs/sprint2/contrato-datos.md` — Contrato de comunicación y unidades.
 
-**Evidencias adicionales pendientes de incorporar:** registros o capturas depuradas de compilación, carga del firmware, conexión Wi-Fi/NTP y respuestas HTTP 201.
+**Evidencias incorporadas:** extractos originales depurados de compilación, carga, conexión Wi-Fi, sincronización NTP, solicitud JSON y respuesta HTTP 201.
+
+**Pendiente:** incorporar capturas de las pruebas físicas y verificar la nueva integración con autenticación y persistencia en Supabase.
 
 ## 7. Conclusión
 
-Las pruebas realizadas el 28 de noviembre de 2026 demuestran que la ESP32 física puede ejecutar el firmware de AhorraTenergia, generar telemetría energética simulada, sincronizar su reloj y comunicarse con el Backend ASP.NET Core.
+Las pruebas realizadas los días 28, 29 y 30 de noviembre de 2026 demuestran que la ESP32-WROVER física puede ejecutar el firmware de AhorraTenergia, generar telemetría energética simulada, sincronizar su reloj y comunicarse con el Backend ASP.NET Core.
 
-Se ha validado la integración **ESP32 → Backend**, sin necesidad de modificar la lógica principal del firmware.
+Se ha validado la comunicación **ESP32 física → Backend local**, utilizando almacenamiento temporal en memoria.
 
-La validación completa del recorrido hasta Supabase PostgreSQL y el dashboard React queda fuera de lo demostrado en estas pruebas y deberá documentarse por separado.
+En una prueba local separada también se verificó que el dashboard React representaba correctamente las mediciones recibidas desde la ESP32 mediante el Backend.
+
+Por tanto, el recorrido funcional ESP32 física → Backend local → React está comprobado.
+
+La persistencia de las mediciones en Supabase PostgreSQL y la compatibilidad con el Backend autenticado de la PR #48 permanecen pendientes de validación conjunta sobre la placa física.

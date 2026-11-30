@@ -232,7 +232,10 @@ Este puerto corresponde al entorno de pruebas utilizado y puede variar en otros 
 
 ## 11. Trabajo pendiente
 
-- Revisar y obtener aprobación formal de la Pull Request #42.
+- Completar la integración del Sprint 3 con Supabase.
+- Verificar la recuperación de datos después de reiniciar el backend.
+- Comprobar la integración completa con la telemetría de ESP32.
+- Solicitar revisión y aprobación formal de la nueva PR del Issue #43.
 - Verificar la integración completa con la telemetría de ESP32.
 - Comprobar posteriormente la persistencia de datos con Supabase.
 - Realizar las pruebas adicionales que solicite el equipo.
@@ -263,3 +266,82 @@ Durante este sprint no se implementan:
 - Notificaciones avanzadas.
 - Conexión directa con Supabase.
 - Conexión directa de React con ESP32.
+
+## 14. Sprint 3 - Última actualización de telemetría
+
+Durante el Sprint 3 se ha desarrollado el Issue #43, cuyo objetivo es mostrar la fecha y hora de la última medición energética recibida desde el backend ASP.NET Core.
+
+**Responsable:** Noa Abril Casas.
+
+### Obtención del timestamp
+
+El dashboard obtiene los datos desde:
+
+`GET /api/energy/current`
+
+La respuesta JSON contiene el campo `timestamp`, que indica cuándo se realizó la medición energética.
+
+El servicio `energyService.js` recupera el objeto completo y `App.jsx` utiliza `energy.timestamp` para mostrar la fecha.
+
+No se utiliza la hora actual del ordenador como sustituto de la medición.
+
+### Conversión de UTC a hora española
+
+El backend proporciona la fecha en formato ISO 8601 con referencia UTC.
+
+UTC es una referencia horaria internacional. Para mostrar una hora comprensible al usuario, utilizamos `Intl.DateTimeFormat` de JavaScript con:
+
+- Idioma: `es-ES`.
+- Zona horaria: `Europe/Madrid`.
+- Formato: día, mes, año, horas, minutos y segundos.
+
+Por ejemplo:
+
+- Timestamp recibido: `2026-11-09T12:00:00+00:00`.
+- Fecha mostrada: `09/11/2026, 13:00:00`.
+
+La conversión contempla automáticamente el horario de invierno y verano de España peninsular.
+
+### Gestión de fechas incorrectas
+
+Si el timestamp no existe, es `null` o contiene un valor inválido, el dashboard muestra:
+
+`Última actualización: Sin información`
+
+De esta forma evitamos mostrar una fecha incorrecta o provocar errores en React.
+
+### Pruebas realizadas
+
+- Recepción del timestamp desde ASP.NET Core: correcta.
+- Conversión de UTC a hora española: correcta.
+- Visualización de la última actualización: correcta.
+- Timestamp ausente: muestra `Sin información`.
+- Timestamp inválido: muestra `Sin información`.
+- Estado de error: comprobado.
+- Estado sin datos: comprobado.
+- Tarjetas y gráfico SVG: funcionamiento comprobado.
+- `npm run lint`: correcto.
+- `npm run build`: correcto.
+
+### Actualización de datos
+
+La aplicación permite repetir la petición al backend mediante el mecanismo de recarga existente.
+
+Cada nueva respuesta actualiza los datos energéticos y el timestamp mostrado.
+
+No se han añadido nuevas librerías ni WebSockets.
+
+### Integración con Supabase
+
+React continúa comunicándose exclusivamente con ASP.NET Core.
+
+La persistencia mediante Supabase PostgreSQL corresponde al trabajo del backend y no obliga a modificar los componentes del dashboard mientras se mantenga el contrato JSON.
+
+La integración completa y la recuperación de datos persistidos después de reiniciar el backend quedan pendientes de comprobar con el entorno del Sprint 3.
+
+### GitHub
+
+- Issue: https://github.com/rrrarrra9/AhorraTenergia/issues/43
+- Rama: `feature/react-dashboard-sprint2`
+- Se preparará una nueva Pull Request para este cambio.
+- La Pull Request deberá recibir una revisión formal `APPROVED` antes del merge.

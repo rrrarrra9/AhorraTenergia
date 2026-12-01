@@ -1,0 +1,22 @@
+FROM node:24-bookworm-slim AS web
+WORKDIR /web
+COPY src/web/package.json src/web/package-lock.json ./
+RUN npm ci
+COPY src/web/ ./
+RUN VITE_ENERGY_SOURCE=api VITE_API_BASE_URL= npm run build
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend
+WORKDIR /src
+COPY src/backend/AhorraTenergia.Api/*.csproj ./
+RUN dotnet restore
+COPY src/backend/AhorraTenergia.Api/*.cs src/backend/AhorraTenergia.Api/appsettings*.json ./
+RUN dotnet publish -c Release --no-restore -o /publish /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=backend /publish ./
+COPY --from=web /web/dist ./wwwroot
+COPY src/backend/AhorraTenergia.Api/supabase-root-ca.crt ./
+ENV PORT=8080 CloudDeployment=true DOTNET_EnableDiagnostics=0
+USER $APP_UID
+ENTRYPOINT ["dotnet", "AhorraTenergia.Api.dll"]

@@ -1,0 +1,13 @@
+!.dockerignore
+design/
+docs/
+supabase/
+tests/
+compose.yaml
+README.md
+src/esp32/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.env*

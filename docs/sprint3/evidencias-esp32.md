@@ -406,3 +406,74 @@ En una prueba local separada también se verificó que el dashboard React repres
 Por tanto, el recorrido funcional ESP32 física → Backend local → React está comprobado.
 
 La persistencia de las mediciones en Supabase PostgreSQL y la compatibilidad con el Backend autenticado de la PR #48 permanecen pendientes de validación conjunta sobre la placa física.
+
+---
+
+## 8. Actualizacion final - 01/12/2026
+
+Esta seccion complementa las pruebas realizadas entre el
+28 y el 30 de noviembre de 2026.
+
+Las pruebas que figuraban como pendientes en las secciones
+anteriores se completaron el 1 de diciembre.
+
+### 8.1. Integracion completa
+
+Se ha validado el siguiente recorrido:
+
+ESP32 fisica -> HTTPS + Bearer -> Backend ASP.NET Core
+en Vercel -> Supabase PostgreSQL -> Dashboard React.
+
+Resultados:
+- Firmware C++ compilado y cargado mediante PlatformIO.
+- Conexion Wi-Fi y sincronizacion NTP correctas.
+- Autenticacion Bearer y comunicacion HTTPS verificadas.
+- Respuestas HTTP 201 del Backend publico.
+- Persistencia comprobada mediante consultas SQL en Supabase.
+- Visualizacion de mediciones en el dashboard React.
+
+### 8.2. Registros comprobados en Supabase
+
+| Timestamp UTC | Consumo kW | Solar kW | Bateria % |
+|---|---:|---:|---:|
+| 2026-12-01T16:00:12Z | 1.20 | 2.06 | 68.04 |
+| 2026-12-01T16:00:26Z | 2.84 | 0.76 | 67.94 |
+| 2026-12-01T16:00:31Z | 0.86 | 3.14 | 68.00 |
+
+### 8.3. Prueba de estabilidad
+
+Se registraron ocho respuestas HTTP 201 consecutivas,
+con intervalos de cinco segundos.
+
+Durante los 35 segundos observados no se detectaron
+errores de comunicacion ni reinicios de la ESP32.
+
+Esta prueba no garantiza estabilidad a largo plazo.
+
+### 8.4. Limitaciones
+
+- Las mediciones energeticas son simuladas.
+- No se realizan conexiones electricas domesticas reales.
+- La aplicacion Android permanece pendiente (Issue #16).
+- Las mejoras de React estan registradas en #51 y #52.
+- El token Bearer permanece privado y fuera de GitHub.
+- La proteccion de credenciales en firmware requiere mejoras.
+
+### 8.5. Evidencias
+
+- INT-11: integracion fisica completa verificada.
+- INT-12: estabilidad de ocho envios consecutivos.
+- INT-13: registro de incidencias pendientes.
+- INT-14: balance final del Sprint 3.
+
+Todos los resultados estan documentados en el Issue #19:
+https://github.com/rrrarrra9/AhorraTenergia/issues/19
+
+### 8.6. Conclusion definitiva
+
+El Sprint 3 ha finalizado con la integracion principal
+ESP32 fisica, ASP.NET Core, Supabase PostgreSQL y React
+comprobada satisfactoriamente.
+
+Las funcionalidades Android y las mejoras pendientes
+se mantienen documentadas en el backlog del proyecto.

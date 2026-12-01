@@ -301,6 +301,47 @@ Se probó localmente el Backend de la PR #48, revisión `9b4db84`, mediante una 
 
 Esta comprobación no demuestra autenticación Bearer ni persistencia en Supabase PostgreSQL. La integración física completa permanece pendiente.
 
+### 3.9. Verificación del dashboard actualizado — 01/12/2026
+
+Se ha comprobado el funcionamiento conjunto de:
+
+- Frontend React de `main`, commit `7dc4436`, que incorpora la PR #50 de Noa.
+- Backend ASP.NET Core de la PR #48, ejecutado en modo memoria.
+- Proxy de Vite para consultar la API.
+
+**Prueba realizada:**
+
+Se envió una nueva medición energética simulada desde PowerShell al endpoint `POST /api/telemetry`.
+
+El Backend devolvió HTTP 201.
+
+Posteriormente se consultaron los endpoints de lectura a través del proxy del frontend.
+
+**Resultados:**
+
+- Consumo: 3,20 kW.
+- Producción solar: 1,40 kW.
+- Nivel de batería: 64,80 %.
+- Potencia de batería: 1,00 kW.
+- Consumo de red: 0,80 kW.
+- Precio eléctrico: 0,18 €/kWh.
+- Modo del sistema: automatic.
+- Histórico: 4 mediciones.
+- Timestamp UTC: `2026-12-01T06:52:59+00:00`.
+- Hora mostrada en React: `01/12/2026, 07:52:59`.
+
+Se confirmó que las tarjetas del dashboard, el gráfico histórico y el campo «Última actualización» reflejaban correctamente los datos recibidos del Backend.
+
+**Evidencia visual:**
+
+[Captura React + Backend, 01/12/2026](capturas/react-backend-ultima-actualizacion-20261201.png).
+
+**Limitaciones:**
+
+Esta prueba utilizó telemetría simulada enviada desde PowerShell y almacenamiento temporal en memoria.
+
+No demuestra persistencia en Supabase ni el envío desde la ESP32 física al Backend autenticado.
+
 ## 4. Incidencias detectadas
 
 | Incidencia | Tratamiento | Estado |
